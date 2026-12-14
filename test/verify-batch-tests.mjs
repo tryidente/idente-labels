@@ -23,6 +23,8 @@ const record = {
   name: 'Private Name',
   date: '01.09.2026',
   concentration: 22,
+  harmonie: 91,
+  match: 95,
   formula: { top: [{ name: 'Secret', weight: 1 }] },
   createdAt: '2026-09-01T12:00:00.000Z'
 };
@@ -89,6 +91,11 @@ check('preflight succeeds for storefront', options.status === 204);
 const hidden = _test.publicRecord(record, '12345678');
 check('publicRecord never leaks protected fields',
   !('name' in hidden) && !('formula' in hidden) && !('order' in hidden));
+check('publicRecord exposes harmonie and match scores',
+  hidden.harmonie === 91 && hidden.match === 95);
+check('publicRecord drops invalid scores',
+  _test.publicRecord({ ...record, harmonie: 'x', match: 140 }, '12345678').harmonie === null &&
+  _test.publicRecord({ ...record, harmonie: 'x', match: 140 }, '12345678').match === null);
 
 const previousNamespace = process.env.IDENTE_STORE_NAMESPACE;
 const previousPreviewToken = process.env.IDENTE_E2E_PREVIEW_TOKEN;
