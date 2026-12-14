@@ -60,6 +60,14 @@ function json(status, body, origin) {
   });
 }
 
+function publicScore(value) {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 0 && n <= 100 ? n : null;
+}
+
+// Public fields only. Name, order and formula stay in the registry: the batch
+// is printed on the bottle, so anything returned here is readable by anyone
+// who sees the label or a photo of it.
 function publicRecord(record, requestedBatch) {
   const type = ['single', 'duo', 'bundle', 'probe'].includes(record?.type)
     ? record.type
@@ -76,6 +84,8 @@ function publicRecord(record, requestedBatch) {
     concentration: Number.isFinite(Number(record?.concentration))
       ? Number(record.concentration)
       : null,
+    harmonie: publicScore(record?.harmonie),
+    match: publicScore(record?.match),
     registeredAt: typeof record?.createdAt === 'string' ? record.createdAt : null
   };
 }
@@ -125,4 +135,4 @@ export async function handleVerify(request, dependencies = {}) {
 
 export default async (request) => handleVerify(request);
 
-export const _test = { ALLOWED_ORIGINS, publicRecord, responseHeaders, registryStoreName, previewTokenMatches, isPreviewHost };
+export const _test = { ALLOWED_ORIGINS, publicRecord, publicScore, responseHeaders, registryStoreName, previewTokenMatches, isPreviewHost };

@@ -735,23 +735,20 @@ exports.handler = async (event, context) => {
 // PDF GENERATION
 // ═══════════════════════════════════════════════════════════════════════════
 
+// The QR carries only the batch. Everything the verify page shows comes from
+// the batch registry (verify-batch), so nothing personal sits in the URL and
+// nothing in the code can be forged into a "confirmed" result. A shorter URL
+// also gives a less dense, easier-to-scan code on the 26 pt label QR.
+const VERIFY_PAGE_URL = 'https://tryidente.com/pages/idente-verify';
+
 function generateQRUrl(data) {
-  const qd = {
-    b: data.batch,
-    n: data.name,
-    d: data.date,
-    c: data.concentration,
-    h: data.harmonie,
-    m: data.match,
-    p: data.profile || undefined,
-    t: data.type || undefined,
-    v: data.volume || undefined
-  };
-  // Base64 must contain the original UTF-8 JSON bytes. The previous
-  // percent-decode + Buffer path encoded non-ASCII bytes twice, which made
-  // names such as "Şule Ünal-Özdemir" appear as mojibake on the verify page.
-  const b64 = Buffer.from(JSON.stringify(qd), 'utf8').toString('base64');
-  return 'https://tryidente.com/pages/verify?d=' + encodeURIComponent(b64);
+  return VERIFY_PAGE_URL + '?b=' + encodeURIComponent(validateBatch(data.batch));
+}
+
+// Scores arrive as strings ("91"); the registry stores integers 0-100 or null.
+function registryScore(value) {
+  const n = parseInt(value, 10);
+  return Number.isFinite(n) && n >= 0 && n <= 100 ? n : null;
 }
 
 function productionPersistenceRequired() {
@@ -1174,7 +1171,8 @@ function registryRecordMatches(existing, record) {
   if (!existing) return false;
   const fields = [
     'batch', 'order', 'orderId', 'type', 'qty', 'profile', 'volume', 'name',
-    'date', 'concentration', 'formulaHash', 'formulaVersion', 'materialLibraryVersion'
+    'date', 'concentration', 'harmonie', 'match', 'formulaHash', 'formulaVersion',
+    'materialLibraryVersion'
   ];
   return fields.every(field => String(existing[field] ?? '') === String(record[field] ?? ''));
 }
@@ -1222,6 +1220,8 @@ async function persistArtifacts(event, order, labels, registryEntries) {
       name: entry.data.name,
       date: entry.data.date,
       concentration: entry.data.concentration,
+      harmonie: registryScore(entry.data.harmonie),
+      match: registryScore(entry.data.match),
       formula: entry.formula,
       formulaHash,
       formulaVersion: 'quiz-v6-backend-v2',
@@ -1331,4 +1331,4 @@ function mailTransportOptions(previewRequest = false) {
 }
 
 // Exposed for local testing only - not used by the webhook path
-exports._test = { generatePersonalizedFormula, generateLabelPDF, generateSampleSheetPDF, generateQRUrl, sanitizeWinAnsi, printableLabelName, usableFormula, roundPreservingSum, idempotencyKey, acquireLease, processWebhook, verifyShopifyHmac, offsetBatch, toScoreString, reducedScore, fileSafeName, resolveFormula, escapeHtml, describeProductionKinds, resolveVariantType, parseConcentration, validateBatch, formulaDigest, productionPersistenceRequired, runtimeStoreName, normalizeRequestHost, requestHostSignals, hasRequestHostConflict, requestHost, requestPreviewToken, isPreviewHost, isIsolatedPreviewRequest, canonicalMaterialName, formulaApprovalRequired, approvedFormulaHashes, assertFormulaApproved, registryRecordMatches, writeRegistryEntry, assertProductionReadyOrder, validateProductionWebhook, mailTransportOptions };
+exports._test = { generatePersonalizedFormula, generateLabelPDF, generateSampleSheetPDF, generateQRUrl, registryScore, sanitizeWinAnsi, printableLabelName, usableFormula, roundPreservingSum, idempotencyKey, acquireLease, processWebhook, verifyShopifyHmac, offsetBatch, toScoreString, reducedScore, fileSafeName, resolveFormula, escapeHtml, describeProductionKinds, resolveVariantType, parseConcentration, validateBatch, formulaDigest, productionPersistenceRequired, runtimeStoreName, normalizeRequestHost, requestHostSignals, hasRequestHostConflict, requestHost, requestPreviewToken, isPreviewHost, isIsolatedPreviewRequest, canonicalMaterialName, formulaApprovalRequired, approvedFormulaHashes, assertFormulaApproved, registryRecordMatches, writeRegistryEntry, assertProductionReadyOrder, validateProductionWebhook, mailTransportOptions };

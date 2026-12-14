@@ -31,10 +31,6 @@ function check(name, cond, extra) {
   else { failed++; console.error(`  ✘ ${name}${extra ? ' — ' + extra : ''}`); }
 }
 function isPdf(buf) { return Buffer.isBuffer(buf) && buf.slice(0, 5).toString() === '%PDF-'; }
-function decodeQrUrl(url) {
-  const encoded = new URL(url).searchParams.get('d');
-  return JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
-}
 
 const FORMULA_50 = {
   top: [{ name: 'Bergamot', weight: 0.8 }, { name: 'Ginger', weight: 0.6 }, { name: 'Pink Pepper', weight: 0.8 }],
@@ -161,13 +157,19 @@ async function main() {
   delete process.env.IDENTE_E2E_PREVIEW_TOKEN;
   if (previousEmailTransport == null) delete process.env.IDENTE_EMAIL_TRANSPORT;
   else process.env.IDENTE_EMAIL_TRANSPORT = previousEmailTransport;
-  const unicodeQr = decodeQrUrl(T.generateQRUrl({
-    batch: '12345678', name: 'Şule Ünal-Özdemir 🌸', date: '31.8.2026',
+  const qrUrl = new URL(T.generateQRUrl({
+    batch: 'A7K2-9QX', name: 'Şule Ünal-Özdemir 🌸', date: '31.8.2026',
     concentration: 22, harmonie: '91', match: '95',
     profile: 'IDENTÉ Date', type: 'single', volume: '50 ml'
   }));
-  check('QR keeps Unicode exactly', unicodeQr.n === 'Şule Ünal-Özdemir 🌸', unicodeQr.n);
-  check('QR carries profile/type/volume', unicodeQr.p === 'IDENTÉ Date' && unicodeQr.t === 'single' && unicodeQr.v === '50 ml');
+  check('QR points to the verify page', qrUrl.origin + qrUrl.pathname === 'https://tryidente.com/pages/idente-verify');
+  check('QR carries only the batch', [...qrUrl.searchParams.keys()].join(',') === 'b' && qrUrl.searchParams.get('b') === 'A7K2-9QX');
+  check('QR never carries the customer name', !qrUrl.href.includes('ule') && !qrUrl.searchParams.has('d'));
+  let rejectedBadQrBatch = false;
+  try { T.generateQRUrl({ batch: '../x' }); } catch { rejectedBadQrBatch = true; }
+  check('QR rejects an invalid batch', rejectedBadQrBatch);
+  check('registry scores are integers 0-100 or null',
+    T.registryScore('91') === 91 && T.registryScore('zz') === null && T.registryScore('180') === null);
 
   // A supplied malformed formula is a production error, not a silent fallback.
   const bad = JSON.stringify({ top: [{ name: 'X', weight: -5 }], heart: [], base: [] });
