@@ -128,8 +128,12 @@ function canonicalMaterialName(name) {
   return CANONICAL_MATERIALS.has(canonical) ? canonical : null;
 }
 
+// Every customer receives an individual blend derived from their quiz answers,
+// so a fixed allowlist cannot cover production orders. The hash allowlist is an
+// explicit opt-in; material, concentration and quantity validation in
+// usableFormula() always applies regardless of this switch.
 function formulaApprovalRequired() {
-  return process.env.CONTEXT === 'production' || process.env.IDENTE_REQUIRE_FORMULA_APPROVAL === 'true';
+  return process.env.IDENTE_REQUIRE_FORMULA_APPROVAL === 'true';
 }
 
 function approvedFormulaHashes() {

@@ -200,13 +200,24 @@ async function main() {
     check(`production rejects ${financialStatus || 'missing'} financial status`, rejectedUnpaid);
   }
   const approvedDigest = T.formulaDigest(T.usableFormula(FORMULA_50, 11));
+  const savedContext = process.env.CONTEXT;
+  process.env.CONTEXT = 'production';
+  delete process.env.IDENTE_REQUIRE_FORMULA_APPROVAL;
+  delete process.env.IDENTE_APPROVED_FORMULA_HASHES;
+  check('production accepts an individual valid formula without an allowlist',
+    T.formulaApprovalRequired() === false &&
+    T.resolveFormula(JSON.stringify(FORMULA_50), {}, 22, 0).top[0].name === 'Bergamot');
+  let rejectedInvalidInProduction = false;
+  try { T.resolveFormula(JSON.stringify({ top: [{ name: 'Not A Material', ml: 11 }], heart: [], base: [] }), {}, 22, 0); } catch { rejectedInvalidInProduction = true; }
+  check('production still rejects a formula with unknown materials', rejectedInvalidInProduction);
+  if (savedContext === undefined) delete process.env.CONTEXT; else process.env.CONTEXT = savedContext;
   process.env.IDENTE_REQUIRE_FORMULA_APPROVAL = 'true';
   delete process.env.IDENTE_APPROVED_FORMULA_HASHES;
   let rejectedUnapproved = false;
   try { T.resolveFormula(JSON.stringify(FORMULA_50), {}, 22, 0); } catch (error) { rejectedUnapproved = error.message.startsWith('Unapproved quiz formula'); }
-  check('production approval gate rejects an unapproved formula', rejectedUnapproved);
+  check('opt-in approval gate rejects an unapproved formula', rejectedUnapproved);
   process.env.IDENTE_APPROVED_FORMULA_HASHES = approvedDigest;
-  check('production approval gate accepts an explicit server-side hash',
+  check('opt-in approval gate accepts an explicit server-side hash',
     T.resolveFormula(JSON.stringify(FORMULA_50), {}, 22, 0).top[0].name === 'Bergamot');
   delete process.env.IDENTE_REQUIRE_FORMULA_APPROVAL;
   delete process.env.IDENTE_APPROVED_FORMULA_HASHES;
